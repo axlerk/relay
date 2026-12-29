@@ -1,0 +1,138 @@
+@layer components {
+  .filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+    gap: var(--space-3) var(--space-4);
+    align-items: start;
+    padding: var(--space-4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-l);
+    background: var(--surface);
+  }
+  .search {
+    grid-column: span 2;
+  }
+  .statuses {
+    grid-column: 1 / -1;
+  }
+  @media (width < 30rem) {
+    .filters {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-3);
+    }
+    .search {
+      grid-column: 1 / -1;
+    }
+  }
+  .filterFoot {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-block-size: var(--control-h-s);
+    color: var(--ink-muted);
+    font-size: var(--text-s);
+  }
+
+  /* While a filter change is on its way, the old rows stay, dimmed. */
+  .workbench {
+    display: grid;
+    gap: var(--space-4);
+  }
+  .results {
+    transition: opacity var(--dur-2) var(--ease);
+  }
+  .workbench:has(form[data-pending='true']) .results {
+    opacity: 0.55;
+  }
+
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+    gap: var(--space-3);
+  }
+
+  @media (width < 30rem) {
+    .tiles > :last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .type {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .sub {
+    display: block;
+    color: var(--ink-muted);
+    font-size: var(--text-xs);
+    font-weight: 400;
+  }
+
+  /* When the Started column is hidden (hideBelow 40), the time moves under the call id. */
+  .when {
+    display: none;
+  }
+  @container (width < 40rem) {
+    .when {
+      display: block;
+    }
+  }
+
+  .detail {
+    display: grid;
+    gap: var(--space-5);
+  }
+  .detailHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .detailList {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-3) var(--space-5);
+    font-size: var(--text-s);
+  }
+  .detailList dt {
+    color: var(--ink-muted);
+  }
+  .detailList dd {
+    font-weight: 500;
+    text-align: end;
+  }
+  .sectionTitle {
+    margin-block-end: var(--space-3);
+    font-size: var(--text-s);
+    font-weight: 650;
+  }
+  .timeline {
+    display: grid;
+    gap: var(--space-3);
+    padding-inline-start: var(--space-4);
+    border-inline-start: 2px solid var(--line);
+    font-size: var(--text-s);
+  }
+  .timeline li {
+    position: relative;
+  }
+  .timeline li::before {
+    content: '';
+    position: absolute;
+    inset: 0.4em auto auto calc(-1 * var(--space-4) - 5px);
+    inline-size: 8px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--brand);
+  }
+  .timeline time {
+    display: block;
+    color: var(--ink-muted);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+  }
+}
