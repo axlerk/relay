@@ -1,0 +1,79 @@
+/* Layer order is declared once; later layers win without specificity fights. */
+@layer reset, tokens, base, components;
+
+@import '../ui/styles/tokens.css';
+
+@layer reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+  * {
+    margin: 0;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+  img {
+    display: block;
+    max-inline-size: 100%;
+  }
+  svg {
+    display: block;
+    flex: none;
+  }
+  ul[role='list'],
+  ol[role='list'] {
+    list-style: none;
+    padding: 0;
+  }
+  table {
+    border-collapse: collapse;
+  }
+}
+
+@layer base {
+  body {
+    min-block-size: 100dvh;
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-m);
+    line-height: var(--leading);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    line-height: var(--leading-tight);
+    text-wrap: balance;
+  }
+  a {
+    color: var(--brand-ink);
+    text-underline-offset: 0.2em;
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--brand-soft);
+  }
+  .sr-only {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
