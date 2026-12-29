@@ -1,0 +1,81 @@
+@layer components {
+  .button {
+    --bg: var(--surface);
+    --fg: var(--ink);
+    --bd: var(--line-strong);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-block-size: var(--control-h);
+    padding-inline: var(--space-4);
+    border: 1px solid var(--bd);
+    border-radius: var(--radius-m);
+    background: var(--bg);
+    color: var(--fg);
+    font-weight: 550;
+    font-size: var(--text-m);
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color var(--dur-1) var(--ease),
+      border-color var(--dur-1) var(--ease),
+      scale var(--dur-1) var(--ease);
+  }
+  .button:hover {
+    --bg: var(--surface-hover);
+  }
+  .button:active {
+    scale: 0.98;
+  }
+  .button:disabled,
+  .button[aria-disabled='true'] {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .primary {
+    --bg: var(--brand);
+    --fg: var(--on-brand);
+    --bd: transparent;
+  }
+  .primary:hover {
+    --bg: var(--brand-hover);
+  }
+  .danger {
+    --bg: var(--danger);
+    --fg: var(--on-danger);
+    --bd: transparent;
+  }
+  .danger:hover {
+    --bg: color-mix(in oklch, var(--danger), var(--ink) 12%);
+  }
+  .ghost {
+    --bg: transparent;
+    --bd: transparent;
+  }
+
+  .small {
+    min-block-size: var(--control-h-s);
+    padding-inline: var(--space-3);
+    font-size: var(--text-s);
+  }
+  .iconOnly {
+    inline-size: var(--control-h);
+    padding: 0;
+  }
+  .iconOnly.small {
+    inline-size: var(--control-h-s);
+  }
+  /* Toggle buttons: the pressed state is visible, not only announced. */
+  .button[aria-pressed='true'] {
+    --bg: var(--brand-soft);
+    --fg: var(--brand-ink);
+    --bd: transparent;
+  }
+  .round {
+    border-radius: var(--radius-full);
+  }
+}

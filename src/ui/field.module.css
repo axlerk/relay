@@ -1,0 +1,87 @@
+@layer components {
+  .field {
+    display: grid;
+    gap: var(--space-1);
+    min-inline-size: 0;
+    border: 0;
+    padding: 0;
+  }
+  .label {
+    padding: 0;
+    font-size: var(--text-s);
+    font-weight: 600;
+  }
+  .optional {
+    color: var(--ink-muted);
+    font-weight: 400;
+  }
+  .description {
+    color: var(--ink-muted);
+    font-size: var(--text-s);
+  }
+  .error {
+    display: flex;
+    gap: var(--space-1);
+    align-items: center;
+    color: var(--danger-ink);
+    font-size: var(--text-s);
+    font-weight: 500;
+  }
+  .error:empty {
+    display: none;
+  }
+
+  /* Text-like controls share one look. */
+  .control {
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: var(--control-h);
+    padding: 0 var(--space-3);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-m);
+    background: var(--surface);
+    transition: border-color var(--dur-1) var(--ease);
+  }
+  .control::placeholder {
+    color: var(--ink-faint);
+  }
+  .control:hover {
+    border-color: var(--ink-muted);
+  }
+  .control[aria-invalid='true'] {
+    border-color: var(--danger);
+  }
+  .control:disabled {
+    background: var(--surface-sunken);
+    color: var(--ink-muted);
+    cursor: not-allowed;
+  }
+  select.control {
+    appearance: none;
+    padding-inline-end: 1.75rem;
+    background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+      linear-gradient(135deg, currentColor 50%, transparent 50%);
+    background-position:
+      calc(100% - 1.05rem) 50%,
+      calc(100% - 0.75rem) 50%;
+    background-size: 0.3rem 0.3rem;
+    background-repeat: no-repeat;
+  }
+
+  .affix {
+    position: relative;
+    display: grid;
+  }
+  .affix > .control {
+    padding-inline-start: var(--space-6);
+  }
+  .affixMark {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: var(--space-3);
+    display: grid;
+    place-items: center;
+    color: var(--ink-muted);
+    pointer-events: none;
+  }
+}

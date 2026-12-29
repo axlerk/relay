@@ -1,0 +1,122 @@
+@layer components {
+  /* Segmented control: a radio group drawn as one track. */
+  .segments {
+    display: inline-grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    padding: 3px;
+    border-radius: var(--radius-m);
+    background: var(--surface-sunken);
+    border: 1px solid var(--line);
+  }
+  .segment {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-block-size: calc(var(--control-h) - 8px);
+    padding-inline: var(--space-4);
+    border-radius: calc(var(--radius-m) - 3px);
+    color: var(--ink-muted);
+    font-size: var(--text-s);
+    font-weight: 600;
+    text-align: center;
+    cursor: pointer;
+    transition:
+      background-color var(--dur-1) var(--ease),
+      color var(--dur-1) var(--ease);
+  }
+  .segment:has(:checked) {
+    background: var(--brand-soft);
+    color: var(--brand-ink);
+  }
+  .segment:has(:focus-visible) {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: inherit;
+  }
+
+  /* Chip: a checkbox or radio drawn as a pill. */
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--control-h-s);
+    padding-inline: var(--space-3);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-full);
+    background: var(--surface);
+    font-size: var(--text-s);
+    font-weight: 500;
+    cursor: pointer;
+    user-select: none;
+    transition:
+      background-color var(--dur-1) var(--ease),
+      border-color var(--dur-1) var(--ease);
+  }
+  .chip:hover {
+    background: var(--surface-hover);
+  }
+  .chip:has(:checked) {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+    color: var(--brand-ink);
+  }
+  .chip:has(:focus-visible) {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .count {
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .chip:has(:checked) .count {
+    color: inherit;
+  }
+
+  /* Switch */
+  .switch {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    font-size: var(--text-s);
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .switchInput {
+    appearance: none;
+    position: relative;
+    flex: none;
+    inline-size: 2.5rem;
+    block-size: 1.5rem;
+    border-radius: var(--radius-full);
+    background: var(--line-strong);
+    cursor: inherit;
+    transition: background-color var(--dur-2) var(--ease);
+  }
+  .switchInput::after {
+    content: '';
+    position: absolute;
+    inset: 3px auto 3px 3px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--surface);
+    transition: translate var(--dur-2) var(--ease);
+  }
+  .switchInput:checked {
+    background: var(--brand);
+  }
+  .switchInput:checked::after {
+    translate: 1rem 0;
+  }
+}
