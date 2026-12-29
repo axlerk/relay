@@ -1,0 +1,26 @@
+@layer components {
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+    gap: var(--space-3);
+  }
+  @media (width < 30rem) {
+    .tiles > :last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+  }
+  .recent {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .recentHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .recentHead h2 {
+    font-size: var(--text-l);
+    font-weight: 650;
+  }
+}
