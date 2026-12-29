@@ -1,0 +1,2 @@
+# Copy to .dev.vars for `npm run cf:preview`. Any long random string.
+SESSION_SECRET=

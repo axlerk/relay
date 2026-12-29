@@ -16,7 +16,8 @@
     "test:e2e": "playwright test",
     "build:ci": "npm run lint && npm run typecheck && npm test && npm run build",
     "cf:build": "opennextjs-cloudflare build",
-    "cf:preview": "opennextjs-cloudflare build && wrangler dev"
+    "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy": "npm run build:ci && opennextjs-cloudflare build && opennextjs-cloudflare deploy"
   },
   "dependencies": {
     "next": "16.5.3",

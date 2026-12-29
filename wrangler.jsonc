@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "relay",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-10",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // Static files are served by Cloudflare before the Worker runs; those
+  // requests are free and do not count against the Worker's CPU limit.
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "routes": [{ "pattern": "relay.onegoodman.studio", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+  // Production needs one secret: `npx wrangler secret put SESSION_SECRET`.
+}
