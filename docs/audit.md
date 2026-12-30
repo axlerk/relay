@@ -2,10 +2,11 @@
 
 Measured on 2026-12-29 on the production build (`next build`, Next.js 16.5.3,
 Turbopack) served by `next start` on an Apple-silicon Mac, in Playwright's
-Chromium 1260 unless a row says otherwise. Nothing is deployed yet, so there
-are no numbers from the real network or from Cloudflare. The first-load
-table, the CSS size and the test counts were measured again on 2026-12-30
-after the layout fixes of that day; Lighthouse and server CPU were not.
+Chromium 1260 unless a row says otherwise. The first-load table, the CSS size
+and the test counts were measured again on 2026-12-30 after the layout fixes
+of that day; Lighthouse and the local CPU proxy were not. The app was
+deployed on 2026-12-30; the only numbers from Cloudflare are the CPU times
+under "CPU on the live Worker" and the checks under Hosting.
 
 Reproduce: `npm run build && npm start -- --port 4310`, then
 `node scripts/measure.mjs`, `node scripts/cpu.mjs …`, `npm run test:e2e`.
@@ -22,7 +23,7 @@ Reproduce: `npm run build && npm start -- --port 4310`, then
 | Changing a filter over 5,000 rows | 54 ms from the click to new rows on screen |
 | axe (WCAG 2.2 A/AA) on 11 screen states, light and dark | 0 violations |
 | 375 px | No horizontal scroll on any page, in a call too |
-| Tests | 86 unit and component, 34 end-to-end; e2e also passes on the local Worker |
+| Tests | 86 unit and component, 34 end-to-end; e2e also passes on the local Worker and on the live URL |
 | `npm audit` | 0 vulnerabilities |
 | Escapes in source | 0 `any`, 0 `eslint-disable`, 0 `@ts-ignore`, 0 `!important`, 0 `useMemo`/`useCallback` |
 
@@ -113,17 +114,61 @@ order of magnitude.
 | CSV export, 2,000 rows | 8.0 |
 | CSV export, one language (about 400 rows) | 2.0 |
 
-**The call-logs page is at the edge of the budget.** The data work is small
+**In Node the call-logs page is at the edge of the budget.** The data work is small
 (filter, sort and count over 5,000 rows: 0.24 ms; the summary: 0.5 ms, timed
 in isolation); the rest is rendering. With one row instead of 25 the page
 still costs 7.0 ms, so the fixed part (shell, filter bar, the streamed tiles)
-dominates and the rows add about 2.3 ms. Whether this fits on Workers is not
-known until it is deployed and read from `wrangler tail`. If it does not:
-fewer rows per page, or the static export described under Hosting.
+dominates and the rows add about 2.3 ms. The live Worker turned out to cost
+two to four times these figures; see the next section.
 
 An earlier sequential run reported 32 ms for this page. That was wrong: the
 page waits 600 ms on a timer for the tiles, and the server's idle CPU (about
 1.8% of a core) during that wait was charged to the request.
+
+### CPU on the live Worker
+
+Measured on 2026-12-30 at `https://relay.onegoodman.studio` (Workers Free,
+version `ee1bb283`), `cpuTime` per invocation as reported by
+`wrangler tail --format json`. One client sent the requests one at a time,
+200 to 250 ms apart, 30 or 40 per route. The tail drops events under load,
+so `n` is the number it logged.
+
+| Request | n | min | median | p90 | max (ms) |
+|---|---|---|---|---|---|
+| `/` (sign-in) | 39 | 7 | 10 | 18 | 48 |
+| `/admin/rates` | 17 | 9 | 14 | 28 | 77 |
+| `/admin/logs`, 25 rows | 34 | 13 | 20 | 38 | 89 |
+| `/admin/logs` with filters and sort, 25 rows | 37 | 13 | 23 | 31 | 46 |
+| `/admin/logs`, search with one result | 25 | 11 | 17 | 28 | 94 |
+| `/admin/logs`, search with no result | 23 | 12 | 20 | 26 | 58 |
+| CSV export, 2,000 rows | 30 | 7 | 9 | 13 | 60 |
+| CSV export, one language (about 400 rows) | 15 | 3 | 6 | 9 | 10 |
+
+A second series of the 25-row logs page, interleaved with the two search
+rows, gave a median of 30 ms (n = 21, 14 to 49), so the medians move by
+about 10 ms between series. During the end-to-end run (four parallel
+workers, minutes after the deploy) the tail logged 103 invocations with a
+median of 44 ms for `/admin/logs` and single requests of 363 and 420 ms,
+which is consistent with new isolates starting.
+
+What this means:
+
+- **Every rendered page is at or over the 10 ms limit**, not only the logs
+  page. The Node proxy above underestimated the Worker by two to four times.
+- **Nothing failed.** All 429 invocations the tail logged that day have
+  outcome `ok`; no request returned error 1102, in the measurement series
+  or in the end-to-end run. Cloudflare's limits page (read 2026-12-30) says
+  an isolate has some flexibility for a Worker that runs over the limit
+  infrequently, and that execution is terminated when it hits the limit
+  consistently. Relay ran over it consistently for these few hundred
+  requests and was not terminated. How far that tolerance goes is not
+  documented, so this is an observation and not a guarantee.
+- **A smaller page size would not fix it.** The logs page costs a median of
+  17 to 20 ms with one row or none, so the rows account for at most about
+  10 ms of 20 to 30 and the page would stay over the limit. The page size
+  is unchanged at 25.
+- Options if requests start failing: the static export described under
+  Hosting, or Workers Paid (not available on this account).
 
 ## Security
 
@@ -308,44 +353,45 @@ competing hosts; that is marked.
 | RCE in React Server Components (CVE-2025-55182) | [React advisory](https://react.dev/blog/2025/12/03/critical-security-vulnerability-in-react-server-components), 2025 | Patched versions, pinned; `npm audit` is part of the routine. A framework bug of this kind cannot be designed around, only updated |
 | Churn and breaking changes | [Northflank](https://northflank.com/blog/why-we-ditched-next-js-and-never-looked-back) (hosting vendor), 2025 | Stable APIs only, one experimental exception named under Hosting (the adapter's Node proxy). Product code does not import from `next/*` outside routing, fonts and cookies: the call machine, the query layer and the design system are plain React and TypeScript |
 | Slow dev server and builds | [vercel/next.js issue 48748](https://github.com/vercel/next.js/issues/48748) | Not a problem at this size with Turbopack: a clean production build takes about 6 s |
-| Server rendering is slow under load | [Platformatic benchmark](https://blog.platformatic.dev/react-ssr-framework-benchmark-tanstack-start-react-router-nextjs) (their product is in the test), 2026 | Measured, not assumed: 2 to 3 ms CPU for most pages, 8 to 9 ms for the logs page, with the breakdown above |
+| Server rendering is slow under load | [Platformatic benchmark](https://blog.platformatic.dev/react-ssr-framework-benchmark-tanstack-start-react-router-nextjs) (their product is in the test), 2026 | Measured, not assumed: on the live Worker a median of 10 to 14 ms CPU for light pages and 20 to 30 ms for the logs page, over the Free plan's 10 ms, with no failed request so far; figures above |
 
 ## Hosting
 
-Target: a Cloudflare Worker on the Free plan (10 ms CPU per request, 100,000
-requests a day; static asset requests are free and unlimited) at
-`relay.onegoodman.studio`, built by `@opennextjs/cloudflare` 1.21.2. No KV,
-R2, D1 or Durable Objects, so nothing can become billable.
+Live at <https://relay.onegoodman.studio>: a Cloudflare Worker named `relay`
+on the Free plan (10 ms CPU per request, 100,000 requests a day; static asset
+requests are free and unlimited), built by `@opennextjs/cloudflare` 1.21.2
+and deployed with `wrangler deploy` on 2026-12-30. No KV, R2, D1 or Durable
+Objects, so nothing can become billable. The custom domain is declared in
+`wrangler.jsonc`; `workers.dev` and preview URLs are off. `SESSION_SECRET` is
+set as a Worker secret.
 
-Verified locally (`opennextjs-cloudflare build`, `wrangler dev`):
+Verified on the live URL on 2026-12-30:
 
-- The Worker builds: 6,305 KiB, 1,336 KiB gzip (`wrangler deploy --dry-run`),
-  with 36 static files, 1.1 MB.
-- All 34 end-to-end tests pass against it (run again on 2026-12-30, with
-  `SESSION_SECRET` read from `.dev.vars`), including server actions,
-  streaming, cookies and the nonce CSP.
-- Static files get the headers from `public/_headers`; rendered pages get
-  theirs from `next.config.ts` and the proxy.
+- The upload is 6,336 KiB, 1,349 KiB gzip, with 37 static files; Worker
+  startup time 16 ms (from the `wrangler deploy` output).
+- All 34 end-to-end tests pass against it
+  (`E2E_BASE_URL=https://relay.onegoodman.studio npx playwright test`):
+  sign-in as each role, the call flow, logs with filters and CSV export,
+  the rates form, the 404 page, axe on every screen.
+- `curl -I` shows the Content-Security-Policy with a per-request nonce and
+  the other security headers. `proxy.ts`, which the adapter calls
+  experimental, works in production.
+- A scripted visit to every page as each role logged no console errors or
+  warnings and no failed requests other than the 404 that was asked for.
+- A redirect after a server action works: sign-in lands on the right page,
+  and the Worker logged nothing for any invocation.
 
-Not verified, because nothing is deployed:
+Not verified:
 
-- **CPU time on Workers.** The logs page is at 8 to 9 ms in Node.
-- **`proxy.ts` on the adapter is experimental.** The build prints: "Node.js
-  middleware support is experimental in cloudflare". It works locally. If it
-  fails in production, the fallback is a static CSP from `next.config.ts`
-  with `'unsafe-inline'` for scripts.
-- **A redirect after a server action** makes Next.js fetch the target from
-  its own host. Locally that host is the production domain, which does not
-  resolve yet, so `wrangler dev` logs "failed to get redirect response" and
-  the browser follows the redirect itself (the tests pass). On the real
-  domain this should resolve.
-- `SESSION_SECRET` must be set as a Worker secret.
+- **How long the CPU overrun is tolerated.** See "CPU on the live Worker".
+- Deploys are manual (`npm run deploy`); nothing deploys on push.
 
 **Fallback: static export.** If the CPU budget does not hold, the app can be
 built with `output: 'export'`: sign-in, the shell, flow A and flow C are
 already client-driven and need only the cookie reads moved to the browser.
-Flow B would lose its point (server-rendered rows and streamed tiles), so the
-first step would be a smaller page size, not this.
+Flow B would lose its point (server-rendered rows and streamed tiles). A
+smaller page size was the planned first step; the live measurements show it
+would not bring the page under the limit.
 
 ## Known limits
 

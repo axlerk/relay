@@ -4,6 +4,8 @@ A demo of tables, forms and a call interface: an interpreter takes a call in
 the browser, an admin reviews the call logs and sets the rates. Everything in it is
 mock data. There is no backend, no database and no media SDK.
 
+**Live: <https://relay.onegoodman.studio>**
+
 Built with Next.js 16 (App Router), React 19, TypeScript and CSS Modules.
 
 ## What to look at
@@ -111,8 +113,9 @@ the trade-offs and what the measurements show.
 
 ## Deployment
 
-Target: a Cloudflare Worker (Free plan) through the OpenNext adapter, with
-static assets served by Cloudflare. `wrangler.jsonc` and `open-next.config.ts`
-are ready; it uses no KV, R2, D1 or Durable Objects. Production needs one
-secret, `SESSION_SECRET`. See [docs/audit.md](docs/audit.md#hosting) for what
-was verified locally and what was not.
+Live at <https://relay.onegoodman.studio>: a Cloudflare Worker (Free plan)
+through the OpenNext adapter, with static assets served by Cloudflare. It
+uses no KV, R2, D1 or Durable Objects, and one secret, `SESSION_SECRET`.
+Deploys are manual: `npm run deploy` runs the checks, builds the Worker and
+uploads it. See [docs/audit.md](docs/audit.md#hosting) for what was verified
+on the live URL and for the CPU time per request.
