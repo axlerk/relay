@@ -151,24 +151,77 @@ workers, minutes after the deploy) the tail logged 103 invocations with a
 median of 44 ms for `/admin/logs` and single requests of 363 and 420 ms,
 which is consistent with new isolates starting.
 
-What this means:
+That first series ran clean: all 429 invocations the tail logged have
+outcome `ok` and no request returned error 1102, although every rendered
+page was at or over the 10 ms limit. The Node proxy above underestimated the
+Worker by two to four times.
 
-- **Every rendered page is at or over the 10 ms limit**, not only the logs
-  page. The Node proxy above underestimated the Worker by two to four times.
-- **Nothing failed.** All 429 invocations the tail logged that day have
-  outcome `ok`; no request returned error 1102, in the measurement series
-  or in the end-to-end run. Cloudflare's limits page (read 2026-12-30) says
-  an isolate has some flexibility for a Worker that runs over the limit
-  infrequently, and that execution is terminated when it hits the limit
-  consistently. Relay ran over it consistently for these few hundred
-  requests and was not terminated. How far that tolerance goes is not
-  documented, so this is an observation and not a guarantee.
-- **A smaller page size would not fix it.** The logs page costs a median of
-  17 to 20 ms with one row or none, so the rows account for at most about
-  10 ms of 20 to 30 and the page would stay over the limit. The page size
+### Sustained load on the live Worker
+
+Later on 2026-12-30, one signed-in admin session sent 1,220 requests in 129
+seconds: 200 to `/admin/logs` one at a time, 300 four at a time (filters and
+sort), 520 eight at a time (page 7, then a search), and 200 to
+`/admin/rates` four at a time. The run was meant to take several minutes;
+it was shorter because rejected requests return in about 50 ms.
+
+| Phase | Requests | 200 | 503 (error 1102) |
+|---|---|---|---|
+| `/admin/logs`, one at a time | 200 | 81 | 119 |
+| `/admin/logs`, 4 at a time | 300 | 228 | 72 |
+| `/admin/logs`, 8 at a time | 520 | 297 | 223 |
+| `/admin/rates`, 4 at a time | 200 | 171 | 29 |
+| Total | 1,220 | 777 | 443 |
+
+- **The Free limit is enforced.** The first rejection was the 47th request
+  of the run, sent one at a time; several hundred requests had reached the Worker
+  earlier that day. From then on 36% of requests got Cloudflare's error
+  page with code 1102. Concurrency made no visible difference.
+- `wrangler tail` logged 474 invocations in that window: 412 `ok` and 62
+  `exceededCpu` with the exception "Worker exceeded CPU time limit" and a
+  CPU time of 9 to 10 ms. Successful requests in the same window used a
+  median of 30 to 39 ms.
+- **It did not recover in the minutes that followed.** With no other
+  traffic, plain requests to `/` (the lightest page) kept failing: 10 of 30
+  six minutes after the run, 11 of 20 eight minutes after, 7 of 15 thirteen
+  minutes after. How long this lasts was not measured.
+- Cloudflare's limits page (read 2026-12-30) says an isolate has some
+  flexibility for a Worker that runs over the limit infrequently and that
+  execution is terminated when it hits the limit consistently. This is
+  that: a few hundred requests were tolerated, then the limit was applied.
+
+### Where the CPU goes
+
+A CPU profile of `next start` (Node 22, `--cpu-prof`, 400 sequential
+signed-in loads of `/admin/logs`, 2026-12-30) splits the busy time like
+this. It includes server start-up and one redirect per load, so read the
+shares, not the totals.
+
+| Part | Share |
+|---|---|
+| Next.js server runtime, with React's server renderer inside it | 39% |
+| Node internals (streams, crypto, `Intl`) | 23% |
+| Garbage collection and unattributed | 10% |
+| Relay's code: the query over 5,000 rows (filter, sort, status counts) | 16% |
+| Relay's code: components and everything else | 12% |
+
+- **About 70% is the framework and the runtime.** On the live Worker the
+  lightest page, sign-in, which does no data work, already costs a median
+  of 10 ms and never less than 7. No rendered page can sit safely under a
+  10 ms limit.
+- **The query is the one large item that is ours**: about 4.5 ms per page
+  load in Node, far more than the 0.24 ms timed in isolation earlier. It
+  runs the filter three times and sorts the result on every request.
+  Keeping one pre-sorted array per sort key and counting in the same pass
+  as the filter would remove most of it. Estimated saving on the Worker: 5
+  to 10 ms of the logs page's 20 to 30. This is an estimate from the
+  profile, not a measurement, and the page would still be over the limit.
+- **A smaller page size would not fix it either.** The logs page costs a
+  median of 17 to 20 ms on the Worker with one row or none. The page size
   is unchanged at 25.
-- Options if requests start failing: the static export described under
-  Hosting, or Workers Paid (not available on this account).
+
+Conclusion: server rendering with Next.js does not fit Workers Free for
+more than a few hundred requests in a row. The options are a host without
+a per-request CPU cap, or the static export described under Hosting.
 
 ## Security
 
@@ -353,7 +406,7 @@ competing hosts; that is marked.
 | RCE in React Server Components (CVE-2025-55182) | [React advisory](https://react.dev/blog/2025/12/03/critical-security-vulnerability-in-react-server-components), 2025 | Patched versions, pinned; `npm audit` is part of the routine. A framework bug of this kind cannot be designed around, only updated |
 | Churn and breaking changes | [Northflank](https://northflank.com/blog/why-we-ditched-next-js-and-never-looked-back) (hosting vendor), 2025 | Stable APIs only, one experimental exception named under Hosting (the adapter's Node proxy). Product code does not import from `next/*` outside routing, fonts and cookies: the call machine, the query layer and the design system are plain React and TypeScript |
 | Slow dev server and builds | [vercel/next.js issue 48748](https://github.com/vercel/next.js/issues/48748) | Not a problem at this size with Turbopack: a clean production build takes about 6 s |
-| Server rendering is slow under load | [Platformatic benchmark](https://blog.platformatic.dev/react-ssr-framework-benchmark-tanstack-start-react-router-nextjs) (their product is in the test), 2026 | Measured, not assumed: on the live Worker a median of 10 to 14 ms CPU for light pages and 20 to 30 ms for the logs page, over the Free plan's 10 ms, with no failed request so far; figures above |
+| Server rendering is slow under load | [Platformatic benchmark](https://blog.platformatic.dev/react-ssr-framework-benchmark-tanstack-start-react-router-nextjs) (their product is in the test), 2026 | Measured, not assumed: on the live Worker a median of 10 to 14 ms CPU for light pages and 20 to 30 ms for the logs page, over the Free plan's 10 ms. Under sustained load 36% of requests were rejected with error 1102; figures above |
 
 ## Hosting
 
@@ -383,7 +436,9 @@ Verified on the live URL on 2026-12-30:
 
 Not verified:
 
-- **How long the CPU overrun is tolerated.** See "CPU on the live Worker".
+- **How long the Worker stays throttled** after a burst. See "Sustained load
+  on the live Worker": the site as deployed rejects requests once the CPU
+  limit is applied.
 - Deploys are manual (`npm run deploy`); nothing deploys on push.
 
 **Fallback: static export.** If the CPU budget does not hold, the app can be
