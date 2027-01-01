@@ -5,8 +5,10 @@ Turbopack) served by `next start` on an Apple-silicon Mac, in Playwright's
 Chromium 1260 unless a row says otherwise. The first-load table, the CSS size
 and the test counts were measured again on 2026-12-30 after the layout fixes
 of that day; Lighthouse and the local CPU proxy were not. The app was
-deployed on 2026-12-30; the only numbers from Cloudflare are the CPU times
-under "CPU on the live Worker" and the checks under Hosting.
+first deployed on 2026-12-30 as a Cloudflare Worker; the numbers from
+Cloudflare are the CPU times under "CPU on the live Worker" and "Sustained
+load on the live Worker". It moved to Vercel on 2027-01-01; what was checked
+there is under Hosting.
 
 Reproduce: `npm run build && npm start -- --port 4310`, then
 `node scripts/measure.mjs`, `node scripts/cpu.mjs …`, `npm run test:e2e`.
@@ -23,7 +25,7 @@ Reproduce: `npm run build && npm start -- --port 4310`, then
 | Changing a filter over 5,000 rows | 54 ms from the click to new rows on screen |
 | axe (WCAG 2.2 A/AA) on 11 screen states, light and dark | 0 violations |
 | 375 px | No horizontal scroll on any page, in a call too |
-| Tests | 86 unit and component, 34 end-to-end; e2e also passes on the local Worker and on the live URL |
+| Tests | 86 unit and component, 34 end-to-end; e2e also passes on the local Worker and on the live URL (Vercel) |
 | `npm audit` | 0 vulnerabilities |
 | Escapes in source | 0 `any`, 0 `eslint-disable`, 0 `@ts-ignore`, 0 `!important`, 0 `useMemo`/`useCallback` |
 
@@ -399,54 +401,77 @@ competing hosts; that is marked.
 | The page is sent twice, as HTML and as the RSC payload | [vercel/next.js discussion 42170](https://github.com/vercel/next.js/discussions/42170); ["One year with Next.js App Router"](https://paperclover.net/blog/webdev/one-year-next-app-router), 2025 | Not avoidable. Kept small by rendering one page of 25 rows: the logs document is 13.9 kB gzip |
 | Caching was implicit and surprising | Next.js team, ["Our journey with caching"](https://nextjs.org/blog/our-journey-with-caching), 2024; [PropelAuth](https://propelauth.com/post/nextjs-challenges), 2024 | Nothing is cached. Every page is per-user and rendered on request; mock data is memoised in module scope and that is stated where it happens. No `use cache`, no `revalidate` |
 | Navigation waits for the server | paperclover, above; ["Why we ditched Next.js"](https://dev.to/lindesvard/why-we-ditched-nextjs-for-tanstack-start-4bp7), 2025 | The filter bar shows the choice at once with `useOptimistic` and keeps the old rows, dimmed, until the new ones arrive (54 ms locally). Truly local state (the call, the form, the sidebar) never touches the server |
-| Hard to run well outside Vercel | Eduardo Bouças (Netlify), ["You should know this before choosing Next.js"](https://eduardoboucas.com/posts/2025-03-25-you-should-know-this-before-choosing-nextjs/), 2025; Next.js, ["Next.js across platforms"](https://nextjs.org/blog/nextjs-across-platforms), 2026 | This targets a Cloudflare Worker through OpenNext, with no storage bindings. The whole e2e suite passes on the local Worker. The rough edges are written down under Hosting |
+| Hard to run well outside Vercel | Eduardo Bouças (Netlify), ["You should know this before choosing Next.js"](https://eduardoboucas.com/posts/2025-03-25-you-should-know-this-before-choosing-nextjs/), 2025; Next.js, ["Next.js across platforms"](https://nextjs.org/blog/nextjs-across-platforms), 2026 | Tried, and partly confirmed. The app builds for a Cloudflare Worker through OpenNext with no storage bindings, and the whole e2e suite passes there. On the Workers Free plan it did not fit the CPU limit per request, so the live site runs on Vercel; the Worker build stays as a second target. Details under Hosting |
 | The server/client component model is hard to keep straight | PropelAuth and paperclover, above | Twice during this build a constant exported from a `'use client'` file was read on the server and silently became a reference instead of a value. The rule that came out of it: client files export components only; shared constants live in plain modules (`src/ui/shell/nav.ts`, `src/lib/logs-params.ts`) |
 | Server actions are public endpoints with non-obvious behaviour | [Next.js docs, server actions](https://nextjs.org/docs/app/guides/server-actions) | Each action calls `requireRole` and parses its arguments with Zod. Reads never go through actions |
 | Middleware as an auth boundary: CVE-2025-29927 let a header skip it | [GHSA-f82v-jwr5-mffw](https://github.com/vercel/next.js/security/advisories/GHSA-f82v-jwr5-mffw); [the researchers' write-up](https://zhero-web-sec.github.io/research-and-things/nextjs-and-the-corrupt-middleware), 2025 | The proxy only sets the CSP header. Authorisation is `requireRole`, next to the data, on every entry point |
 | RCE in React Server Components (CVE-2025-55182) | [React advisory](https://react.dev/blog/2025/12/03/critical-security-vulnerability-in-react-server-components), 2025 | Patched versions, pinned; `npm audit` is part of the routine. A framework bug of this kind cannot be designed around, only updated |
 | Churn and breaking changes | [Northflank](https://northflank.com/blog/why-we-ditched-next-js-and-never-looked-back) (hosting vendor), 2025 | Stable APIs only, one experimental exception named under Hosting (the adapter's Node proxy). Product code does not import from `next/*` outside routing, fonts and cookies: the call machine, the query layer and the design system are plain React and TypeScript |
 | Slow dev server and builds | [vercel/next.js issue 48748](https://github.com/vercel/next.js/issues/48748) | Not a problem at this size with Turbopack: a clean production build takes about 6 s |
-| Server rendering is slow under load | [Platformatic benchmark](https://blog.platformatic.dev/react-ssr-framework-benchmark-tanstack-start-react-router-nextjs) (their product is in the test), 2026 | Measured, not assumed: on the live Worker a median of 10 to 14 ms CPU for light pages and 20 to 30 ms for the logs page, over the Free plan's 10 ms. Under sustained load 36% of requests were rejected with error 1102; figures above |
+| Server rendering is slow under load | [Platformatic benchmark](https://blog.platformatic.dev/react-ssr-framework-benchmark-tanstack-start-react-router-nextjs) (their product is in the test), 2026 | Measured, not assumed: on the Cloudflare Worker (the first host) a median of 10 to 14 ms CPU for light pages and 20 to 30 ms for the logs page, over the Free plan's 10 ms. Under sustained load 36% of requests were rejected with error 1102; figures above. Not measured on Vercel |
 
 ## Hosting
 
-Live at <https://relay.onegoodman.studio>: a Cloudflare Worker named `relay`
-on the Free plan (10 ms CPU per request, 100,000 requests a day; static asset
-requests are free and unlimited), built by `@opennextjs/cloudflare` 1.21.2
-and deployed with `wrangler deploy` on 2026-12-30. No KV, R2, D1 or Durable
-Objects, so nothing can become billable. The custom domain is declared in
-`wrangler.jsonc`; `workers.dev` and preview URLs are off. `SESSION_SECRET` is
-set as a Worker secret.
+Live at <https://relay.onegoodman.studio> on Vercel, Hobby plan, since
+2027-01-01. The project is imported from this repository with the Next.js
+preset and no overrides: `next build`, no adapter. One environment variable,
+`SESSION_SECRET`, for Production. No storage, no cron, no paid add-on. A push
+to `main` deploys. The domain is a `CNAME` to Vercel with Cloudflare's proxy
+off, so Vercel terminates TLS.
 
-Verified on the live URL on 2026-12-30:
+Verified on 2027-01-01:
 
-- The upload is 6,336 KiB, 1,349 KiB gzip, with 37 static files; Worker
-  startup time 16 ms (from the `wrangler deploy` output).
-- All 34 end-to-end tests pass against it
-  (`E2E_BASE_URL=https://relay.onegoodman.studio npx playwright test`):
-  sign-in as each role, the call flow, logs with filters and CSV export,
-  the rates form, the 404 page, axe on every screen.
+- The first build, from commit `f32ee7b`, took about 40 s and needed no
+  change to the code or the configuration. The build log warns that
+  `"engines": { "node": ">=22" }` will follow new Node.js majors.
+- All 34 end-to-end tests pass against the custom domain
+  (`E2E_BASE_URL=https://relay.onegoodman.studio npx playwright test`) and
+  against the `vercel.app` address: sign-in as each role, the call flow, logs
+  with filters and CSV export, the rates form, the 404 page, axe on every
+  screen.
+- One run, started right after the redeploy that added the secret, passed 32
+  of 34: two admin tests got the error page at sign-in. The same tests then
+  passed 12 of 12, and two further full runs passed 34 of 34. Likely cause,
+  not confirmed: the first requests were still served by the deployment
+  without the secret.
 - `curl -I` shows the Content-Security-Policy with a per-request nonce and
-  the other security headers. `proxy.ts`, which the adapter calls
-  experimental, works in production.
-- A scripted visit to every page as each role logged no console errors or
-  warnings and no failed requests other than the 404 that was asked for.
-- A redirect after a server action works: sign-in lands on the right page,
-  and the Worker logged nothing for any invocation.
+  `Strict-Transport-Security`. Pages behind sign-in redirect to `/` without a
+  session.
+- Eight plain requests to `/` from one machine in Europe took 0.15 to 0.17 s
+  each, all 200.
+- After the DNS record changed, the certificate for the custom domain was
+  issued in about 12 minutes.
 
-Not verified:
+Not verified on Vercel:
 
-- **How long the Worker stays throttled** after a burst. See "Sustained load
-  on the live Worker": the site as deployed rejects requests once the CPU
-  limit is applied.
-- Deploys are manual (`npm run deploy`); nothing deploys on push.
+- Lighthouse on the live URL (the scores in this document are from the local
+  production build).
+- CPU time per request and behaviour under load. No load test was run: a
+  Hobby project that exceeds its included usage is paused, not billed, and
+  does not resume by itself.
 
-**Fallback: static export.** If the CPU budget does not hold, the app can be
-built with `output: 'export'`: sign-in, the shell, flow A and flow C are
-already client-driven and need only the cookie reads moved to the browser.
-Flow B would lose its point (server-rendered rows and streamed tiles). A
-smaller page size was the planned first step; the live measurements show it
-would not bring the page under the limit.
+### The first host: Cloudflare Workers Free
+
+From 2026-12-30 to 2027-01-01 the same domain pointed at a Cloudflare Worker
+named `relay` on the Free plan (10 ms CPU per request, 100,000 requests a
+day; static asset requests are free and unlimited), built by
+`@opennextjs/cloudflare` 1.21.2 and deployed with `wrangler deploy`. No KV,
+R2, D1 or Durable Objects.
+
+What held there: the upload was 6,336 KiB (1,349 KiB gzip) with 37 static
+files and a startup time of 16 ms; all 34 end-to-end tests passed against
+the live Worker; `proxy.ts`, which the adapter calls experimental, worked in
+production; redirects after server actions worked.
+
+What did not: CPU time. Every rendered page took a median of 10 to 30 ms
+against the limit of 10 ms, and sustained traffic got error 1102 on 36% of
+requests ("CPU on the live Worker" and "Sustained load on the live Worker"
+above). About 70% of that time is the framework and runtime, so a smaller
+page would not have brought it under the limit. The two ways to stay on the
+Free plan were a static export, which would cost flow B its point
+(server-rendered rows and streamed tiles), or another host. The Worker build
+remains in the repository as a second target: `npm run cf:preview` runs it
+locally. `wrangler.jsonc` no longer declares the domain.
 
 ## Known limits
 

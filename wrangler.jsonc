@@ -7,7 +7,8 @@
   // Static files are served by Cloudflare before the Worker runs; those
   // requests are free and do not count against the Worker's CPU limit.
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
-  "routes": [{ "pattern": "relay.onegoodman.studio", "custom_domain": true }],
+  // No route: the live site runs on Vercel (see docs/audit.md, Hosting). This
+  // target is kept for `npm run cf:preview`.
   "workers_dev": false,
   "preview_urls": false
   // Production needs one secret: `npx wrangler secret put SESSION_SECRET`.

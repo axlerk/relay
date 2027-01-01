@@ -33,7 +33,7 @@ Node 22 or newer.
 | `npm test` | Unit and component tests (Vitest, Testing Library) |
 | `npm run test:e2e` | Playwright against the production build: the three flows, layout from 375 to 1440 px, axe |
 | `npm run lint` / `npm run typecheck` | ESLint, `tsc --noEmit` |
-| `npm run cf:preview` | Build the Cloudflare Worker and run it locally (copy `.dev.vars.example` to `.dev.vars` and fill it in first) |
+| `npm run cf:preview` | Build the app as a Cloudflare Worker and run it locally: the second build target, kept from the first deployment (copy `.dev.vars.example` to `.dev.vars` and fill it in first) |
 | `node scripts/measure.mjs` | First-load requests and bytes per route |
 
 The first `npm run test:e2e` needs a browser: `npx playwright install chromium`.
@@ -113,9 +113,14 @@ the trade-offs and what the measurements show.
 
 ## Deployment
 
-Live at <https://relay.onegoodman.studio>: a Cloudflare Worker (Free plan)
-through the OpenNext adapter, with static assets served by Cloudflare. It
-uses no KV, R2, D1 or Durable Objects, and one secret, `SESSION_SECRET`.
-Deploys are manual: `npm run deploy` runs the checks, builds the Worker and
-uploads it. See [docs/audit.md](docs/audit.md#hosting) for what was verified
-on the live URL and for the CPU time per request.
+Live at <https://relay.onegoodman.studio> on Vercel (Hobby plan), built from
+this repository with the Next.js defaults. It needs one environment variable,
+`SESSION_SECRET`, and no storage. A push to `main` deploys.
+
+The first deployment, on 2026-12-30, was a Cloudflare Worker on the Free plan
+through the OpenNext adapter. It worked, but rendering a page took 10 to 30 ms
+of CPU against that plan's limit of 10 ms per request, and under sustained
+traffic the Worker was throttled. The app moved to Vercel on 2027-01-01; the
+Worker build still works and stays in the repository (`npm run cf:preview`).
+See [docs/audit.md](docs/audit.md#hosting) for the measurements and for what
+was verified on the live URL.
